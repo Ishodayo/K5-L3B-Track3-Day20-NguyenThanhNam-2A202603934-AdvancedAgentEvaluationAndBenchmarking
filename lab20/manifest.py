@@ -86,8 +86,8 @@ def build_manifest(team_name: str, baseline: dict, exclusions: list[dict], k: in
     for line in (SLICES / "SHA256SUMS").read_text().splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
-            digest, rel = line.split(maxsplit=1)
-            sums[rel.lstrip("*")] = digest.lower()
+            digest, listed = line.split(maxsplit=1)
+            sums[listed.lstrip("*")] = digest.lower()
     if sums.get(ids_file.name) != ids_sha:
         raise ValueError(f"{ids_file.name} sha256 {ids_sha} does not match SHA256SUMS")
     data = json.loads(ids_file.read_text())
