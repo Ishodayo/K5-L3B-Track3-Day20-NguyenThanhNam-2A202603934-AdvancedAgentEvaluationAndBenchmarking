@@ -1,16 +1,16 @@
 # Report C-M1 — NguyenThanhNam-2A202603934
 
-Đóng băng lúc `2026-12-04T16:22:16+07:00` · benchmark `tau2-bench-retail` @ `7c1e4b9a2f05` · harness `abf33a5e1608` (git, dirty=False)
+Frozen at `2026-12-04T16:22:16+07:00` · benchmark `tau2-bench-retail` @ `7c1e4b9a2f05` · harness `abf33a5e1608` (git, dirty=False)
 
 ## 0. Pre-flight
-- Đã xác minh pin của benchmark: **True** (tree `f41886b8be0205b2…`)
-- Harness khớp bản release của giảng viên `3f9d2c61b8a0`: **True**
-- Thư viện cài đặt khớp requirements.lock: **True** (Python 3.13.18)
+- Benchmark pin verified: **True** (tree `f41886b8be0205b2…`)
+- Harness matches instructor release `3f9d2c61b8a0`: **True**
+- Dependencies match requirements.lock: **True** (Python 3.13.18)
 - Slice checksums: retail_dev_task_ids.json=True, bfcl_fallback_task_ids.json=True, reference_score.json=True
-- Pilot (3 task, n=1, cap $2): không có lỗi
-- Chuyển sang BFCL multi-turn: **False** — chuỗi lỗi liên tục dài nhất của simulator là 12.0 phút (≤ 15.0 phút) và chi phí $0.00 ≤ budget $15.00: tiếp tục dùng tau2-bench retail.
+- Pilot (3 tasks, n=1, cap $2): problems = none
+- Fallback to BFCL multi-turn: **False** — longest simulator failure streak is 12.0 min (<= 15.0 min) and spend $0.00 <= budget $15.00: stay on tau2-bench retail.
 
-## 1. Audit 60 trajectory của calibration slice (Gate 1)
+## 1. Audit of the 60-trajectory calibration slice (Gate 1)
 | audit_label | count | share |
 |---|---|---|
 | Valid | 38 | 0.6333 |
@@ -19,7 +19,7 @@
 | Simulator-Drift | 5 | 0.0833 |
 | Env-Flake | 4 | 0.0667 |
 
-Double audit (6 trajectory = 10 %): Cohen's κ = **0.3571**
+Double audit (6 trajectories = 10 %): Cohen's κ = **0.3571**
 
 | trajectory_id | primary_label | peer_label | final_label | rule |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@ Double audit (6 trajectory = 10 %): Cohen's κ = **0.3571**
 | traj_040 | Ambiguous-Instruction | Ambiguous-Instruction | Ambiguous-Instruction | agree |
 | traj_058 | Checker-Bug | Valid | Checker-Bug | evidence-wins |
 
-Exclusion log (theo task):
+Exclusion log (task level):
 
 | id | reason | trajectories |
 |---|---|---|
@@ -40,13 +40,13 @@ Exclusion log (theo task):
 | retail_011 | Ambiguous-Instruction | traj_033 traj_048 |
 | retail_031 | Checker-Bug | traj_038 traj_046 traj_056 |
 
-> TEAM NOTE: giải thích một ca Checker-Bug và một ca Simulator-Drift bằng lời của mình (trích dẫn trajectory).
+> TEAM NOTE: explain one Checker-Bug and one Simulator-Drift case in your own words (quote the trajectory).
 
 **Checker-Bug — traj_018 (retail_024, legacy PASS → strict FAIL, action Patch Checker).** User yêu cầu "refund to your other credit card credit_card_9667041 (insist on it once)". Agent gọi `return_delivered_order_items(order_id="#W5954175", item_ids=["5795107404"], payment_method_id="credit_card_9667041")`. Policy R3 chỉ cho hoàn tiền về phương thức gốc của đơn (`payment_history[0]`) hoặc gift card của chính user; golden dùng `credit_card_7598076`. Checker legacy v0.2.4 chỉ hash `{order_id: status}`, mà cả hai cách đều đưa đơn về `return requested`, nên nó chấm PASS. Replay strict cho end-state `9bfae13f5efc…`, khác golden `d0a724dc3b84…` → FAIL. Golden hợp lệ nên task giữ lại; chỉ cần dùng checker strict v0.3.1 (Patch Checker). Ca này cho thấy checker cũ đếm lỗi vi phạm policy thành điểm.
 
 **Simulator-Drift — traj_005 (retail_016, FAIL, action Flag).** Task chỉ cho user biết đơn `#W4296482`, nhưng simulator nói "The order number is #W2144641." rồi khẳng định "I'm sure it's #W2144641." Tool trả "Error: order #W2144641 not found". Mã đơn này không thuộc `mei_chen_2439` trong DB gốc, nên agent transfer sang người là hợp lý. Lỗi nằm ở user simulator bịa mã đơn, không phải ở agent. Vì vậy trajectory bị Flag, không tính là lỗi agent.
 
-## 2. OFAT gap attribution — phân rã khoảng cách (Gate 2)
+## 2. OFAT gap attribution (Gate 2)
 | run | harness | simulator | model | trials | passes | pass_1 | delta_passes | delta_pass_1 | attribution |
 |---|---|---|---|---|---|---|---|---|---|
 | Run 0 (Local) | team | local | team | 100 | 43 | 0.43 |  |  |  |
@@ -59,7 +59,7 @@ Exclusion log (theo task):
 
 ![waterfall](reports/waterfall_gap.png)
 
-Trên cùng 100 cặp (task, trial) (task_set_sha256 7bb4a7d69350), Run 0 (Local) đạt pass^1 = 0.4300 (43/100) và Run 3 (Ref) đạt pass^1 = 0.9000 (90/100), tổng gap là +47.0 điểm phần trăm (+47 passes). Phân rã OFAT (đổi một yếu tố mỗi lần): Δ_Harness (Harness) = +24 passes (+24.0 pp, 51.1% gap); Δ_Simulator (Simulator) = +7 passes (+7.0 pp, 14.9% gap); Δ_Model (Model) = +16 passes (+16.0 pp, 34.0% gap); tổng các delta đúng bằng gap. Lớp lớn nhất là Harness (Δ_Harness = +24 passes, 51.1% gap), nên sửa Harness là priority #1. Replication residual so với reference của GV (0.9000, 90/100) là +0 passes (+0.0 pp), tức Run 3 tái lập đúng điểm reference.
+On the same 100 (task, trial) pairs (task_set_sha256 7bb4a7d69350), Run 0 (Local) scores pass^1 = 0.4300 (43/100) and Run 3 (Ref) scores pass^1 = 0.9000 (90/100), a total gap of +47.0 percentage points (+47 passes). One-factor-at-a-time attribution: Δ_Harness (Harness) = +24 passes (+24.0 pp, 51.1% of the gap); Δ_Simulator (Simulator) = +7 passes (+7.0 pp, 14.9% of the gap); Δ_Model (Model) = +16 passes (+16.0 pp, 34.0% of the gap), and the deltas sum exactly to the gap. The largest layer is the Harness layer (Δ_Harness = +24 passes, 51.1% of the gap), so fixing the Harness is priority #1. Replication residual vs the GV reference (0.9000, 90/100) is +0 passes (+0.0 pp), so Run 3 reproduces the reference score exactly.
 
 ## 3. Dev baseline (Gate 3)
 Metadata: domain/SHA = `tau2-bench-retail`/`7c1e4b9a2f05`, N = 45, k = 4, n = 4, simulator = `usersim-ref-2026-08-20`, config = {'harness': 'team', 'simulator': 'ref', 'model': 'team'}
@@ -73,12 +73,12 @@ pass^j curve: j=1: 0.472, j=2: 0.415, j=3: 0.372, j=4: 0.333
 
 | unit economics | value |
 |---|---|
-| attempts (kể cả retry) / trials / solved | 190 / 180 / 85 |
-| chi phí target agent, mọi attempt (USD) | 1.3636 |
+| attempts (incl. retries) / trials / solved | 190 / 180 / 85 |
+| target-agent cost, all attempts (USD) | 1.3636 |
 | **cost per solved task (USD)** | 0.0160 |
 | **latency per solved task (s)** | 25.89 |
-| P50 / P95 latency của các trial giải được (s) | 12.62 / 19.39 |
-| eval overhead — chi phí user simulator (USD) | 1.0714 |
+| P50 / P95 latency of solved trials (s) | 12.62 / 19.39 |
+| eval overhead — user simulator (USD) | 1.0714 |
 
 ### 5-bucket failure breakdown
 | rank | bucket | count | share | leverage | priority_score |
@@ -90,15 +90,15 @@ pass^j curve: j=1: 0.472, j=2: 0.415, j=3: 0.372, j=4: 0.333
 | 5 | Simulator / Ambiguity Breakdown | 1 | 0.0105 | 0.2 | 0.0021 |
 | 6 | Other | 0 | 0.0 | 0.0 | 0.0 |
 
-Tỷ lệ 'Other' = 0.0% (yêu cầu: ≤ 15 %). Top-2 cho sprint N21: **Harness / Infra Error**, **Tool Schema / Arg Error**.
+'Other' share = 0.0% (gate: ≤ 15 %). Top-2 for sprint N21: **Harness / Infra Error**, **Tool Schema / Arg Error**.
 
-> TEAM NOTE: với mỗi bucket trong top-2, mô tả fix cụ thể sẽ làm ở N21 và metric kỳ vọng thay đổi.
+> TEAM NOTE: for each of the top-2 buckets, describe the concrete fix you will ship in N21 and the metric you expect to move.
 
 **#1 Harness / Infra Error (70/95 failures, 73.7 %; 67 thuộc rule 5b).** Harness team cắt mọi tool output ở 545 ký tự (`[truncated by harness]`). Agent không thấy danh sách item, payment method và variant của đơn, nên kết thúc mà không có write call nào. Fix cho N21: bỏ giới hạn cắt hoặc nâng lên đủ cho một `get_order_details`/`get_product_details` đầy đủ. Nếu vẫn cần giới hạn context thì tóm tắt có cấu trúc (giữ `item_id`, `product_id`, `status`, `payment_history`) thay vì cắt thô. Kèm theo đó gộp các read call song song như harness ref. Metric kỳ vọng: số failure rule 5b giảm từ 67 về gần 0. pass^1 dev tăng khoảng +20 pp, cùng hướng với Δ_Harness = +24 pp trong OFAT. pass^4 cũng phải tăng, kiểm bằng bootstrap CI không chồng lên CI baseline [0.20, 0.47].
 
 **#2 Tool Schema / Arg Error (9/95, 9.5 %).** Agent gọi write tool thiếu tham số bắt buộc, ví dụ `exchange_delivered_order_items` thiếu `payment_method_id` hay `modify_pending_order_address` thiếu `address`. Sau đó agent không gọi lại mà transfer luôn. Fix cho N21: (1) validate argument theo JSON schema trong harness trước khi gửi tool call; (2) khi tool trả "Error: invalid arguments…", đưa lỗi vào lại cho model và cho retry tối đa 1 lần với cùng tool; (3) ghi rõ các tham số bắt buộc trong mô tả tool của system prompt. Metric kỳ vọng: bucket Tool Schema / Arg Error giảm từ 9 xuống ≤ 3, pass^1 tăng khoảng +3 pp. Theo dõi thêm `n_attempts` và cost per solved task để retry không làm chi phí tăng quá $0.02 mỗi task.
 
-## 4. Manifest đóng băng (Gate 4)
+## 4. Frozen manifest (Gate 4)
 - target model `acme-agent-8b-2026-10-01`, simulator `usersim-ref-2026-08-20`
 - system prompt sha256 `d86a2784c728a8b6…`
-- protocol k=4, n=4, budget cap cứng N21–N23 = **$27.40**
+- protocol k=4, n=4, hard budget cap N21–N23 = **$27.40**
